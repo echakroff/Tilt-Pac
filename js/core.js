@@ -44,7 +44,7 @@
     if (level <= 5) return 1;
     if (level <= 9) return 2;
     if (level <= 13) return 3;
-    return Math.floor((level - 14) / 4) % 2 ? 3 : 2;
+    return 4 + Math.floor((level - 14) / 4) % (MAZES.length - 4);   // the other mazes, four levels each
   }
 
   const DIRS = [{ x: 0, y: -1 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 0 }];

@@ -1,100 +1,120 @@
 #!/usr/bin/env node
-// Generates the four original 28x31 mazes and writes js/mazes.js.
-//   node tools/make-mazes.js
-// Corridors run on a coarse lane grid, mirrored left/right. Edges are removed at
-// random while every junction keeps at least two exits (so there are no dead ends)
-// and the whole maze stays connected.
+// Designs the 28x31 mazes and writes js/mazes.js:   node tools/make-mazes.js
+//
+// Every maze is mirrored left/right and has the den, the ring round it and side tunnels.
+// Above and below that, horizontal lanes are joined by vertical ones whose positions
+// change from band to band, which gives interlocking T, L and Z shaped blocks. Many
+// random candidates are scored and the best, mutually different ones are kept.
+// The side lane is never on column 6, so no layout can match the arcade original's grid.
 'use strict';
 const fs = require('fs'), path = require('path');
-const W = 28, H = 31;
+const W = 28, H = 31, COUNT = 8, TRIES = 60000;
 function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s);
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const D = [[0, -1], [-1, 0], [0, 1], [1, 0]];
 
-const SPECS = [
-  { cols: [1, 6, 9, 12], rows: [1, 5, 8], low: [20, 23, 26, 29], tunnels: [14] },
-  { cols: [1, 5, 9, 12], rows: [1, 4, 8], low: [20, 23, 26, 29], tunnels: [11, 17] },
-  { cols: [1, 6, 9, 12], rows: [1, 4, 8], low: [20, 23, 26, 29], tunnels: [14] },
-  { cols: [1, 5, 9, 12], rows: [1, 5, 8], low: [20, 23, 26, 29], tunnels: [11, 17] },
-];
+function candidate(rand) {
+  const pick = a => a[Math.floor(rand() * a.length)];
+  const side = pick([4, 5]), tunnels = pick([[14], [11, 17], [11], [17], [11, 17]]);
+  const rows = [1, pick([4, 5]), 8, 20, 23, 26, 29];
+  const clash = (x, near) => near.some(v => v !== x && Math.abs(v - x) < 3);
+  const bands = [];                       // x positions of the vertical lanes between two rows
+  const band = near => { const xs = [1]; for (let x = 4; x <= 12; x++) if (x - xs[xs.length - 1] >= 3 && rand() < .55 && !clash(x, near)) xs.push(x); return xs; };
+  bands[0] = band([]); bands[1] = band(bands[0]);
+  const up = pick([[9], [12], [9, 12]]), down = pick([[9], [12], [9, 12]]);
+  if (up.some(x => clash(x, bands[1]))) return null;
+  bands[3] = band([side, ...down]); bands[4] = band(bands[3]); bands[5] = band(bands[4]);
+  const E = [], add = (a, b, c, d, f) => E.push([a, b, c, d, !!f]);
+  const line = (y, xs, fixed) => { xs = [...new Set(xs)].sort((a, b) => a - b); for (let i = 0; i < xs.length; i++) add(xs[i], y, i + 1 < xs.length ? xs[i + 1] : 14, y, fixed); };
+  const vert = (xs, a, b, f) => xs.forEach(x => add(x, a, x, b, f));
+  line(rows[0], bands[0]); vert(bands[0], rows[0], rows[1]);
+  line(rows[1], [...bands[0], ...bands[1]]); vert(bands[1], rows[1], rows[2]);
+  line(rows[2], [...bands[1], side, ...up]); vert(up, 8, 11, 1);
+  line(11, [9, ...up], 1); line(17, [9, ...down], 1); vert(down, 17, 20, 1);
+  const ring = [11, ...tunnels.filter(t => t === 14), 17];
+  for (let i = 0; i + 1 < ring.length; i++) add(9, ring[i], 9, ring[i + 1], 1);
+  const long = [8, ...tunnels, 20]; for (let i = 0; i + 1 < long.length; i++) add(side, long[i], side, long[i + 1], 1);
+  for (const t of tunnels) { add(-1, t, side, t, 1); add(side, t, 9, t, 1); }
+  line(20, [...bands[3], side, ...down]); vert(bands[3], 20, 23);
+  line(23, [...bands[3], ...bands[4]]); vert(bands[4], 23, 26);
+  line(26, [...bands[4], ...bands[5]]); vert(bands[5], 26, 29); line(29, bands[5]);
 
-function build(spec, rand, target) {
-  const [c0, c1, c2, c3] = spec.cols;
-  const E = [];                              // [x0,y0,x1,y1,fixed]
-  const add = (a, b, c, d, f) => E.push([a, b, c, d, !!f]);
-  const block = (rows) => {
-    for (const y of rows) { add(c0, y, c1, y); add(c1, y, c2, y); add(c2, y, c3, y); add(c3, y, 14, y); }
-    for (let i = 0; i + 1 < rows.length; i++) for (const x of spec.cols) add(x, rows[i], x, rows[i + 1]);
-  };
-  block(spec.rows); block(spec.low);
-  // Ring round the den, the long side lane, and the tunnels are always there.
-  for (const y of [11, 17]) { add(9, y, 12, y, 1); add(12, y, 14, y, 1); }
-  const cuts = [11, ...spec.tunnels.filter(t => t === 14), 17];
-  for (let i = 0; i + 1 < cuts.length; i++) add(9, cuts[i], 9, cuts[i + 1], 1);
-  const side = [8, ...spec.tunnels, 20];
-  for (let i = 0; i + 1 < side.length; i++) add(c1, side[i], c1, side[i + 1], 1);
-  for (const t of spec.tunnels) { add(-1, t, c1, t, 1); add(c1, t, 9, t, 1); }
-  add(9, 8, 9, 11); add(12, 8, 12, 11); add(9, 17, 9, 20); add(12, 17, 12, 20);
-
-  const key = (x, y) => x + ',' + y;
-  const ok = (edges) => {
-    const deg = {}, adj = {};
-    const link = (a, b) => { (adj[a] = adj[a] || []).push(b); (adj[b] = adj[b] || []).push(a); };
+  const key = (x, y) => x * 100 + y;
+  const ok = edges => {                   // connected, and at least two ways out of every junction
+    const deg = new Map(), adj = new Map();
     for (const [a, b, c, d] of edges) {
-      for (const [x, y] of [[a, b], [c, d]]) { if (x === 14 || x < 0) continue; deg[key(x, y)] = (deg[key(x, y)] || 0) + 1; }
-      link(key(a, b), key(c, d));
+      if (a >= 0) deg.set(key(a, b), (deg.get(key(a, b)) || 0) + 1);
+      if (c !== 14) deg.set(key(c, d), (deg.get(key(c, d)) || 0) + 1);
+      if (a >= 0) for (const [p, q] of [[key(a, b), key(c, d)], [key(c, d), key(a, b)]]) (adj.get(p) || adj.set(p, []).get(p)).push(q);
     }
-    for (const k in deg) if (deg[k] < 2) return false;
+    for (const v of deg.values()) if (v < 2) return false;
     const seen = new Set([key(9, 11)]), q = [key(9, 11)];
-    while (q.length) for (const n of adj[q.pop()] || []) if (!seen.has(n)) { seen.add(n); q.push(n); }
-    return Object.keys(adj).every(k => seen.has(k));
+    while (q.length) for (const n of adj.get(q.pop()) || []) if (!seen.has(n)) { seen.add(n); q.push(n); }
+    return seen.size === adj.size;
   };
-  const grid = (edges) => {
-    const g = Array.from({ length: H }, () => Array(W).fill('#'));
-    const put = (x, y) => { if (x >= 0 && x < W) { g[y][x] = ' '; g[y][W - 1 - x] = ' '; } };
-    for (const [a, b, c, d] of edges) for (let y = b; y <= d; y++) for (let x = a; x <= Math.min(c, 13); x++) put(x, y);
-    // Dots everywhere except the ring area, tunnels and the start square.
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      if (g[y][x] !== ' ') continue;
-      const mx = Math.min(x, W - 1 - x), mid = y > 8 && y < 20;
-      if (!mid || mx === c1) g[y][x] = '.';
-    }
-    g[23][13] = g[23][14] = ' ';
-    for (const y of [spec.rows[1] - 1, 25]) for (const x of [1, W - 2]) if (g[y][x] === '.') g[y][x] = 'o';
-    for (let y = 13; y < 16; y++) for (let x = 11; x < 17; x++) g[y][x] = '_';
-    g[12][13] = g[12][14] = '-';
-    return g.map(r => r.join(''));
-  };
-  const count = (g) => (g.join('').match(/[.o]/g) || []).length;
-  let edges = E.slice();
-  for (const e of E.filter(e => !e[4]).sort(() => rand() - .5)) {
-    if (count(grid(edges)) <= target) break;
-    const next = edges.filter(x => x !== e);
-    if (ok(next)) edges = next;
+  if (!ok(E)) return null;
+  let edges = E, size = E.reduce((n, [a, b, c, d]) => n + c - a + d - b, 0);
+  const goal = size * (.72 + rand() * .16), loose = E.filter(e => !e[4]).map(e => [rand(), e]).sort((a, b) => a[0] - b[0]);
+  for (const [, e] of loose) {
+    if (size <= goal) break;
+    const next = edges.filter(x => x !== e); if (ok(next)) { edges = next; size -= e[2] - e[0] + e[3] - e[1]; }
   }
-  return ok(edges) ? grid(edges) : null;
+  const g = Array.from({ length: H }, () => Array(W).fill('#'));
+  for (const [a, b, c, d] of edges) for (let y = b; y <= d; y++) for (let x = Math.max(0, a); x <= Math.min(c, 13); x++) {
+    const ch = (y > 8 && y < 20 && x !== side) ? ' ' : '.'; g[y][x] = g[y][W - 1 - x] = ch; }
+  if (g[23][12] === '#' || g[23][13] === '#') return null;       // the start lane crosses the middle
+  g[23][13] = g[23][14] = ' ';
+  for (const [ty, lo, hi] of [[3, 1, 8], [24, 20, 29]]) {        // a power pellet towards each corner
+    let best = null; for (let y = lo; y <= hi; y++) for (let x = 1; x < 8; x++) if (g[y][x] === '.') { const q = (x - 1) * 2 + Math.abs(y - ty); if (!best || q < best[0]) best = [q, x, y]; }
+    if (!best) return null; g[best[2]][best[1]] = g[best[2]][W - 1 - best[1]] = 'o';
+  }
+  for (let y = 13; y < 16; y++) for (let x = 11; x < 17; x++) g[y][x] = '_';
+  g[12][13] = g[12][14] = '-';
+  return g.map(r => r.join(''));
 }
 
-const pellets = g => (g.join('').match(/o/g) || []).length;
-const dots = g => (g.join('').match(/[.o]/g) || []).length;
-const out = SPECS.map((spec, i) => {
-  for (let s = 1; s < 5000; s++) {
-    const g = build(spec, rng(s * 97 + i), [226, 242, 236, 232][i]);
-    if (!g || pellets(g) !== 4 || dots(g) < 216 || dots(g) > 244) continue;
-    // Start lane must run across the centre, and outer corners must be used.
-    if (g[23].slice(12, 16).includes('#')) continue;
-    // No huge featureless slabs: every row outside the den area needs a few openings.
-    if (g.some((r, y) => y > 0 && y < 30 && (y < 9 || y > 19) && r.replace(/#/g, '').length < 6)) continue;
-    if (g[1][1] === '#' || g[29][1] === '#') continue;
-    return g;
+const open = (m, x, y) => y >= 0 && y < H && (x < 0 || x >= W ? m[y][0] !== '#' : '.o '.includes(m[y][x]));
+function measure(m) {
+  const dots = (m.join('').match(/[.o]/g) || []).length; let junctions = 0, longest = 0;
+  const exits = (x, y) => D.filter(([a, b]) => open(m, x + a, y + b));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!open(m, x, y)) continue; const ex = exits(x, y); if (ex.length < 3) continue; junctions++;
+    for (let [a, b] of ex) { let cx = x + a, cy = y + b, n = 1;    // walk to the next junction
+      while (n < 60 && cx >= 0 && cx < W) { const e = exits(cx, cy); if (e.length > 2) break; const nx = e.find(([p, q]) => p !== -a || q !== -b); if (!nx) break; [a, b] = nx; cx += a; cy += b; n++; }
+      longest = Math.max(longest, n); }
   }
-  throw new Error('no maze for spec ' + i);
-});
-fs.writeFileSync(path.join(__dirname, '..', 'js', 'mazes.js'),
+  const seen = new Set(); let shaped = 0, biggest = 0, blocks = 0;
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    if (m[y][x] !== '#' || seen.has(x + y * W)) continue;
+    const q = [[x, y]]; seen.add(x + y * W); let n = 0, x0 = x, x1 = x, y0 = y, y1 = y, edge = false;
+    while (q.length) { const [a, b] = q.pop(); n++; x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b); if (!a || !b || a === W - 1 || b === H - 1) edge = true;
+      for (const [p, r] of D) { const u = a + p, v = b + r; if (u < 0 || v < 0 || u >= W || v >= H || m[v][u] !== '#' || seen.has(u + v * W)) continue; seen.add(u + v * W); q.push([u, v]); } }
+    if (edge) continue; blocks++; biggest = Math.max(biggest, n); if (n < (x1 - x0 + 1) * (y1 - y0 + 1)) shaped++;
+  }
+  return { dots, junctions, longest, shaped, biggest, blocks };
+}
+function score(q) {
+  if (q.dots < 214 || q.dots > 250 || q.longest > 21) return -1;
+  return q.shaped * 3 + q.junctions * .35 - q.longest * .5 - Math.max(0, q.biggest - 26) * .25;
+}
+const differs = (a, b) => { let n = 0; for (let y = 1; y < 30; y++) if (y < 9 || y > 19) for (let x = 1; x < 14; x++) if ((a[y][x] === '#') !== (b[y][x] === '#')) n++; return n; };
+
+if (require.main === module) {
+  const rand = rng(2026), pool = [];
+  for (let i = 0; i < TRIES; i++) { const m = candidate(rand); if (!m) continue; const q = measure(m), s = score(q); if (s > 0) pool.push({ m, q, s }); }
+  pool.sort((a, b) => b.s - a.s);
+  const kept = []; for (const c of pool) if (kept.length < COUNT && kept.every(k => differs(k.m, c.m) >= 50)) kept.push(c);
+  if (kept.length < COUNT) throw new Error('only ' + kept.length + ' of ' + pool.length);
+  kept.sort((a, b) => b.q.junctions - a.q.junctions);               // most escape routes first
+  fs.writeFileSync(path.join(__dirname, '..', 'js', 'mazes.js'),
 `// Generated by tools/make-mazes.js - do not edit by hand.
 // '#' wall  '.' dot  'o' power pellet  ' ' empty lane  '-' den door  '_' den floor
 (function (root) {
-  const MAZES = ${JSON.stringify(out, null, 2).replace(/\n/g, '\n  ')};
+  const MAZES = ${JSON.stringify(kept.map(k => k.m), null, 2).replace(/\n/g, '\n  ')};
   if (typeof module !== 'undefined') module.exports = MAZES; else root.MAZES = MAZES;
 })(typeof self !== 'undefined' ? self : this);
 `);
-out.forEach((g, i) => console.log(`maze ${i + 1}: ${dots(g)} dots\n${g.join('\n')}\n`));
+  console.log(pool.length + ' usable candidates');
+  kept.forEach((k, i) => console.log(i + 1, k.s.toFixed(1), JSON.stringify(k.q)));
+}
+module.exports = { measure };

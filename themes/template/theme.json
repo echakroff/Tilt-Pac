@@ -1,0 +1,84 @@
+{
+  "name": "Template",
+  "colors": {
+    "floor": "#000014",
+    "wall": "#1a3a6b",
+    "wallLine": "#2a5aaf",
+    "gate": "#ffb8ff",
+    "dot": "#f5deb3",
+    "pellet": "#fff0a0",
+    "player": "#ffe000",
+    "chasers": [
+      "#ff3b3b",
+      "#3ddc5a",
+      "#b06bff",
+      "#ff9a2e"
+    ],
+    "scared": "#8f9bb3",
+    "scaredEnding": "#ffffff"
+  },
+  "sheet": "sprites.png",
+  "cell": 16,
+  "sprites": {
+    "player": {
+      "row": 0,
+      "frames": 4,
+      "turn": "roll",
+      "size": 1.4,
+      "fps": 8
+    },
+    "chaser0": {
+      "row": 1,
+      "frames": 2,
+      "turn": "none",
+      "size": 1.4,
+      "fps": 4
+    },
+    "chaser1": {
+      "row": 2,
+      "frames": 2,
+      "turn": "none",
+      "size": 1.4,
+      "fps": 4
+    },
+    "chaser2": {
+      "row": 3,
+      "frames": 2,
+      "turn": "none",
+      "size": 1.4,
+      "fps": 4
+    },
+    "chaser3": {
+      "row": 4,
+      "frames": 2,
+      "turn": "none",
+      "size": 1.4,
+      "fps": 4
+    },
+    "scared": {
+      "row": 5,
+      "frames": 2,
+      "size": 1.4
+    },
+    "scaredEnding": {
+      "row": 6,
+      "frames": 2,
+      "size": 1.4
+    },
+    "home": {
+      "row": 7,
+      "frames": 2,
+      "size": 1.4
+    },
+    "fruit": {
+      "row": 8,
+      "frames": 7,
+      "size": 1.5
+    },
+    "items": {
+      "row": 9,
+      "frames": 2,
+      "size": 1
+    }
+  }
+}

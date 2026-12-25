@@ -1,0 +1,9 @@
+{
+  "name": "Plain",
+  "colors": {
+    "floor": "#000014", "wall": "#1a3a6b", "wallLine": "#2a5aaf", "gate": "#ffb8ff",
+    "dot": "#f5deb3", "pellet": "#fff0a0",
+    "player": "#ffe000", "chasers": ["#ff3b3b", "#3ddc5a", "#b06bff", "#ff9a2e"],
+    "scared": "#8f9bb3", "scaredEnding": "#ffffff"
+  }
+}

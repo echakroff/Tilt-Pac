@@ -1,6 +1,6 @@
-# Beetle Run (Tilt-Pac)
+# Tilt-Pac
 
-A dot-maze chase played as a tilt marble maze. Hold the phone flat, screen up, and tilt to roll the marble. Runs in the phone's browser: static files, no build step, no install.
+A dot-maze chase played as a tilt marble maze. Hold the phone flat, screen up, and tilt to roll the ball. Runs in the phone's browser: static files, no build step, no install.
 
 ## Put it online
 
@@ -8,13 +8,13 @@ A dot-maze chase played as a tilt marble maze. Hold the phone flat, screen up, a
 2. **Settings > Pages > Source: Deploy from a branch**, branch `main`, folder `/ (root)`, **Save**.
 3. After a minute or two open `https://echakroff.github.io/Tilt-Pac/` on the phone. Every push to `main` updates it.
 
-If tilt does nothing, open **Tilt sensor test** at the bottom of the game's menu.
+If tilt does nothing, open **Sensor test** at the bottom of the game's menu.
 
 ## Controls
 
-- **Tilt** rolls the marble. However you hold the phone when you tap Play counts as flat; **Set flat** resets it.
+- **Tilt** rolls the ball. However you hold the phone when you tap Start counts as flat; **Flat** resets it.
 - No sensor: drag on the board, or use arrow keys / WASD.
-- **Beetle speed**, **Gravity** and **Tilt for full speed** are in the menu.
+- **Chasers** (speed), **Gravity** and **Full tilt** are in the menu.
 
 ## Run and test locally
 
@@ -22,4 +22,8 @@ If tilt does nothing, open **Tilt sensor test** at the bottom of the game's menu
     node tools/test.js              # rules and physics
     python3 tools/browser_test.py   # real Chromium as a Pixel 6 (needs playwright)
 
-The font is Alfa Slab One, licence in `assets/`.
+## Change the look
+
+Sprites and colors are swappable: see [themes/README.md](themes/README.md).
+
+The font is Press Start 2P, licence in `assets/`.

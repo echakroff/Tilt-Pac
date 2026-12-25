@@ -11,11 +11,11 @@ const test = (name, fn) => { try { const r = fn(); console.log('ok   ' + name + 
   catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + (e.stack || e).split('\n').slice(0, 3).join('\n     ')); } };
 const play = (o) => { const g = new Game(Object.assign({ random: rng(1) }, o)); g.phase = 'play'; return g; };
 
-// A bot that plays with tilt only: steers toward the nearest dot, away from beetles.
+// A bot that plays with tilt only: steers toward the nearest dot, away from chasers.
 function bot(g, fearless) {
   const bx = Math.floor(g.ball.x), by = Math.floor(g.ball.y);
   const danger = new Map();
-  if (!fearless) for (const b of g.beetles) if ((b.state === 'roam' || b.state === 'leave') && !b.scared) {
+  if (!fearless) for (const b of g.chasers) if ((b.state === 'roam' || b.state === 'leave') && !b.scared) {
     const q = [[Math.floor(b.x), Math.floor(b.y), 0]], s = new Set([q[0][0] + ',' + q[0][1]]);
     while (q.length) { const [x, y, d] = q.shift(); const k = x + ',' + y;
       danger.set(k, Math.min(d, danger.has(k) ? danger.get(k) : 99)); if (d > 9) continue;
@@ -51,8 +51,8 @@ function run(g, seconds, fearless, check) {
 const invariants = g => {
   const b = g.ball; assert(isFinite(b.x + b.y + b.vx + b.vy), 'ball NaN');
   assert(!g.solid(Math.floor(b.x), Math.floor(b.y)), `ball in wall ${b.x},${b.y}`);
-  for (const e of g.beetles) { assert(isFinite(e.x + e.y));
-    if (e.state === 'roam' || e.state === 'home') assert(!g.solid(Math.floor(e.x), Math.floor(e.y)), `beetle ${e.id} in wall ${e.x},${e.y}`); }
+  for (const e of g.chasers) { assert(isFinite(e.x + e.y));
+    if (e.state === 'roam' || e.state === 'home') assert(!g.solid(Math.floor(e.x), Math.floor(e.y)), `chaser ${e.id} in wall ${e.x},${e.y}`); }
   if (g.fruit) assert(!g.solid(Math.floor(g.fruit.x), Math.floor(g.fruit.y)), 'fruit in wall');
 };
 
@@ -70,7 +70,7 @@ test('mazes: size, symmetry, 4 pellets, all reachable, no dead ends', () => {
     return n;
   }).join('/') + ' dots';
 });
-test('flat phone: ball stays still', () => { const g = play(); g.beetles = []; g.den = () => {}; for (let i = 0; i < 600; i++) g.moveBall(C.STEP); assert.equal(g.ball.x, 14); });
+test('flat phone: ball stays still', () => { const g = play(); g.chasers = []; g.den = () => {}; for (let i = 0; i < 600; i++) g.moveBall(C.STEP); assert.equal(g.ball.x, 14); });
 test('tilt signs: right edge down rolls right, top edge raised rolls down', () => {
   const f = { x: 0, y: 0 }, t = (b, g) => C.tiltFrom(C.gravityFromOrientation(b, g, 0), f, 16);
   assert(t(0, 10).x > .4 && Math.abs(t(0, 10).y) < .01); assert(t(0, -10).x < -.4);
@@ -83,7 +83,7 @@ test('calibration: holding at 30 degrees counts as flat', () => {
   assert(C.tiltFrom(C.gravityFromOrientation(40, 0, 0), flat, 16).y > .4);
 });
 test('same speed at 60, 90 and 120 Hz', () => {
-  const x = [60, 90, 120].map(hz => { const g = play(); g.beetles = []; g.den = () => {}; g.tilt = { x: 1, y: 0 };
+  const x = [60, 90, 120].map(hz => { const g = play(); g.chasers = []; g.den = () => {}; g.tilt = { x: 1, y: 0 };
     for (let i = 0; i < hz * .5; i++) g.advance(1 / hz); return g.ball.x; });
   assert(Math.max(...x) - Math.min(...x) < .15, x.join()); return x.map(v => v.toFixed(2)).join(' ');
 });
@@ -100,10 +100,10 @@ test('ball takes a side lane at full speed (assist)', () => {
 test('side tunnels wrap both ways', () => { for (const s of [-1, 1]) { const g = play(); const y = g.tunnels[0]; g.ball.x = s < 0 ? 2 : 26; g.ball.y = y + .5; g.tilt = { x: s, y: 0 };
   let w = false, px = g.ball.x; for (let i = 0; i < 240; i++) { g.moveBall(C.STEP); if (Math.abs(g.ball.x - px) > 20) w = true; px = g.ball.x; } assert(w); } });
 test('ball cannot enter the den', () => { const g = play(); g.ball.x = 14; g.ball.y = 11.5; g.tilt = { x: 0, y: 1 }; for (let i = 0; i < 300; i++) g.moveBall(C.STEP); assert(g.ball.y < 12); });
-test('scoring: dot 10, pellet 50, beetles 200/400/800/1600', () => {
+test('scoring: dot 10, pellet 50, chasers 200/400/800/1600', () => {
   const g = play(); const put = c => { g.dots[23][14] = c; g.ball.x = 14.5; g.ball.y = 23.5; const s = g.score; g.eat(); return g.score - s; };
   assert.equal(put('.'), 10); assert.equal(put('o'), 50);
-  const pts = g.beetles.map(b => { b.state = 'roam'; b.scared = true; b.x = g.ball.x; b.y = g.ball.y; const s = g.score; g.contact(); return g.score - s; });
+  const pts = g.chasers.map(b => { b.state = 'roam'; b.scared = true; b.x = g.ball.x; b.y = g.ball.y; const s = g.score; g.contact(); return g.score - s; });
   assert.deepEqual(pts, [200, 400, 800, 1600]);
 });
 test('extra life once, at 10,000', () => { const g = play(); g.addScore(9990); assert.equal(g.lives, 3); g.addScore(10); g.addScore(20000); assert.equal(g.lives, 4); });
@@ -118,13 +118,13 @@ test('fruit enters by a tunnel, tours the den, leaves', () => { const ts = [];
 test('level table: maze order and fright times', () => {
   assert.deepEqual([1, 2, 3, 5, 6, 9, 10, 13, 14, 18].map(C.mazeFor), [0, 0, 1, 1, 2, 2, 3, 3, 2, 3]);
   assert.equal(C.levelInfo(1).fright, 6); assert.equal(C.levelInfo(17).fright, 0); });
-test('all beetles leave the den', () => { for (let l = 1; l < 12; l++) { const g = play({ level: l }); g.contact = () => {}; for (let i = 0; i < 120 * 25; i++) g.step(C.STEP); assert(g.beetles.every(b => b.state === 'roam'), 'level ' + l); } });
-test('eaten beetles get home and come back', () => { for (let l of [1, 3, 6, 10]) { const g = play({ level: l }); g.contact = () => {}; for (let i = 0; i < 120 * 20; i++) g.step(C.STEP);
-  g.beetles.forEach(b => b.state = 'home'); for (let i = 0; i < 120 * 12; i++) g.step(C.STEP); assert(g.beetles.every(b => b.state === 'roam'), g.beetles.map(b => b.state).join()); } });
+test('all chasers leave the den', () => { for (let l = 1; l < 12; l++) { const g = play({ level: l }); g.contact = () => {}; for (let i = 0; i < 120 * 25; i++) g.step(C.STEP); assert(g.chasers.every(b => b.state === 'roam'), 'level ' + l); } });
+test('eaten chasers get home and come back', () => { for (let l of [1, 3, 6, 10]) { const g = play({ level: l }); g.contact = () => {}; for (let i = 0; i < 120 * 20; i++) g.step(C.STEP);
+  g.chasers.forEach(b => b.state = 'home'); for (let i = 0; i < 120 * 12; i++) g.step(C.STEP); assert(g.chasers.every(b => b.state === 'roam'), g.chasers.map(b => b.state).join()); } });
 test('dying keeps dots eaten, costs one life, ends after three', () => { const g = play(); let overs = 0; g.dots[23][15] = ' '; const left = g.left;
-  for (let i = 0; i < 3; i++) { g.phase = 'play'; g.beetles[0].x = g.ball.x; g.beetles[0].y = g.ball.y; g.beetles[0].state = 'roam'; g.contact(); for (let k = 0; k < 230; k++) g.step(C.STEP); }
+  for (let i = 0; i < 3; i++) { g.phase = 'play'; g.chasers[0].x = g.ball.x; g.chasers[0].y = g.ball.y; g.chasers[0].state = 'roam'; g.contact(); for (let k = 0; k < 230; k++) g.step(C.STEP); }
   assert.equal(g.phase, 'over'); assert.equal(g.left, left); });
-test('every maze can be cleared by tilt alone (bot, beetles harmless)', () => [1, 3, 6, 10].map(l => { const g = play({ level: l }); const t = run(g, 400, true, invariants); assert.equal(g.level, l + 1, `level ${l} left ${g.left}`); return t.toFixed(0) + 's'; }).join(' '));
+test('every maze can be cleared by tilt alone (bot, chasers harmless)', () => [1, 3, 6, 10].map(l => { const g = play({ level: l }); const t = run(g, 400, true, invariants); assert.equal(g.level, l + 1, `level ${l} left ${g.left}`); return t.toFixed(0) + 's'; }).join(' '));
 const summary = {};
 for (const d of ['easy', 'normal', 'arcade']) test(`bot plays 20 real games, ${d}`, () => { const lv = [], sc = [];
   for (let s = 0; s < 20; s++) { const g = play({ difficulty: d, random: rng(s + 5) }); let t = 0; while (g.phase !== 'over' && t < 1500 && g.level < 12) t += run(g, 300, false, invariants) || 1; lv.push(g.level); sc.push(g.score); }

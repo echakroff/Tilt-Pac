@@ -15,9 +15,9 @@
     radius: 0.33,                  // collision radius (it is drawn bigger; lanes are drawn wider too)
     bounce: 0.22,                  // speed kept when hitting a wall
     assist: 16,                    // how strongly a turn pulls the ball onto the new lane, 0 = off
-    catchDist: 0.85,               // beetle and ball centres closer than this = contact
+    catchDist: 0.85,               // chaser and ball centres closer than this = contact
   };
-  // Beetle speed multiplier. "arcade" is the full table speed below.
+  // Chaser speed multiplier. "arcade" is the full table speed below.
   const DIFFICULTY = { easy: 0.62, normal: 0.78, arcade: 1 };
 
   // ---- Level tables ---------------------------------------------------------
@@ -28,10 +28,10 @@
     const band = level === 1 ? 0 : level < 5 ? 1 : level < 21 ? 2 : 3;
     return {
       ball:   [0.80, 0.90, 1.00, 0.90][band],
-      beetle: [0.75, 0.85, 0.95, 0.95][band],
+      chaser: [0.75, 0.85, 0.95, 0.95][band],
       tunnel: [0.40, 0.45, 0.50, 0.50][band],
       scared: [0.50, 0.55, 0.60, 0.60][band],
-      rushAt: [20, 30, 40, 40][band],          // dots left when the red beetle speeds up
+      rushAt: [20, 30, 40, 40][band],          // dots left when the red chaser speeds up
       fright: FRIGHT[Math.min(level, FRIGHT.length) - 1],
       opening: level < 5 ? 7 : 5,              // seconds of opening scatter
       release: level === 1 ? [0, 0, 30, 60] : level === 2 ? [0, 0, 0, 50] : [0, 0, 0, 0],
@@ -88,7 +88,7 @@
     spawn() {
       this.ball = { x: 14, y: 23.5, vx: 0, vy: 0, dir: DIRS[1] };
       const mk = (id, x, y, state, dir) => ({ id, x, y, state, dir, scared: false, dots: 0, bob: 1 });
-      this.beetles = [
+      this.chasers = [
         mk(0, 14, 11.5, 'roam', DIRS[1]),
         mk(1, 14, 14.5, 'den', DIRS[2]),
         mk(2, 12, 14.5, 'den', DIRS[0]),
@@ -135,10 +135,10 @@
         case 'play': break;
         default: return;
       }
-      // Short stop after eating a beetle; only the eyes-home ones keep moving.
+      // Short stop after eating a chaser; only the eyes-home ones keep moving.
       if (this.freeze > 0) {
         this.freeze -= dt;
-        for (const b of this.beetles) if (b.state === 'home' || b.state === 'enter') this.moveBeetle(b, dt);
+        for (const b of this.chasers) if (b.state === 'home' || b.state === 'enter') this.moveChaser(b, dt);
         return;
       }
       this.moveBall(dt);
@@ -146,7 +146,7 @@
       if (this.phase !== 'play') return;
       this.modes(dt);
       this.den(dt);
-      for (const b of this.beetles) this.moveBeetle(b, dt);
+      for (const b of this.chasers) this.moveChaser(b, dt);
       this.moveFruit(dt);
       this.contact();
     }
@@ -213,14 +213,14 @@
       this.dots[y][x] = ' ';
       this.left--; this.eaten++; this.lifeDots++; this.sinceDot = 0;
       if (!this.afterDeath) {
-        // Only the first beetle still waiting counts dots.
-        const next = this.beetles.find(b => b.state === 'den');
+        // Only the first chaser still waiting counts dots.
+        const next = this.chasers.find(b => b.state === 'den');
         if (next) next.dots++;
       }
       if (c === 'o') {
         this.addScore(50); this.emit('pellet');
         this.combo = 0; this.fright = this.info.fright;
-        for (const b of this.beetles) {
+        for (const b of this.chasers) {
           if (b.state === 'home' || b.state === 'enter') continue;
           b.scared = this.fright > 0;
           if (b.state === 'roam') b.turn = true;
@@ -235,36 +235,36 @@
       if (!this.bonusGiven && this.score >= 10000) { this.bonusGiven = true; this.lives++; this.emit('life'); }
     }
 
-    // ---- Beetles --------------------------------------------------------------
+    // ---- Chasers --------------------------------------------------------------
     modes(dt) {
       if (this.fright > 0) {
         this.fright -= dt;
-        if (this.fright <= 0) { this.fright = 0; for (const b of this.beetles) b.scared = false; }
+        if (this.fright <= 0) { this.fright = 0; for (const b of this.chasers) b.scared = false; }
         return;
       }
       this.modeTime += dt;
       if (this.mode === 'scatter' && this.modeTime >= this.info.opening) {
         this.mode = 'chase';
-        for (const b of this.beetles) if (b.state === 'roam') b.turn = true;
+        for (const b of this.chasers) if (b.state === 'roam') b.turn = true;
       }
     }
 
     den() {
-      const next = this.beetles.find(b => b.state === 'den');
+      const next = this.chasers.find(b => b.state === 'den');
       if (!next) return;
       const need = this.afterDeath ? [0, 7, 17, 32][next.id] : this.info.release[next.id];
       const have = this.afterDeath ? this.lifeDots : next.dots;
       if (have >= need || this.sinceDot > this.info.idle) { next.state = 'leave'; this.sinceDot = 0; }
     }
 
-    beetleSpeed(b) {
+    chaserSpeed(b) {
       if (b.state === 'home' || b.state === 'enter') return FULL * 1.6;
       let p;
       if (b.state === 'den' || b.state === 'leave') p = 0.4;
       else if (this.inTunnel(b.x, b.y)) p = this.info.tunnel;
       else if (b.scared) p = this.info.scared;
       else {
-        p = this.info.beetle;
+        p = this.info.chaser;
         if (b.id === 0) {
           if (this.left <= this.info.rushAt / 2) p += 0.10;
           else if (this.left <= this.info.rushAt) p += 0.05;
@@ -280,7 +280,7 @@
       if (b.id === 0) return { x: px, y: py };
       if (b.id === 1) return { x: px + d.x * 4, y: py + d.y * 4 };
       if (b.id === 2) {
-        const r = this.beetles[0], ax = px + d.x * 2, ay = py + d.y * 2;
+        const r = this.chasers[0], ax = px + d.x * 2, ay = py + d.y * 2;
         return { x: 2 * ax - Math.floor(r.x), y: 2 * ay - Math.floor(r.y) };
       }
       return dist2(b.x, b.y, px, py) > 64 ? { x: px, y: py } : CORNERS[3];
@@ -300,7 +300,7 @@
     }
 
     // Shortest way to a goal tile. Used where "head roughly that way" could circle
-    // for ever: beetles going home, and fruit.
+    // for ever: chasers going home, and fruit.
     route(m, goal) {
       const key = goal.x + ',' + goal.y;
       if (this.routeMap !== this.map) { this.routeMap = this.map; this.routes = {}; }
@@ -339,8 +339,8 @@
       }
     }
 
-    moveBeetle(b, dt) {
-      const go = this.beetleSpeed(b) * dt;
+    moveChaser(b, dt) {
+      const go = this.chaserSpeed(b) * dt;
       if (b.state === 'den') {
         b.y += b.bob * go; if (b.y > 15) b.bob = -1; if (b.y < 14) b.bob = 1;
         b.dir = b.bob > 0 ? DIRS[2] : DIRS[0];
@@ -375,7 +375,7 @@
 
     contact() {
       const p = this.ball;
-      for (const b of this.beetles) {
+      for (const b of this.chasers) {
         if (b.state !== 'roam' && b.state !== 'leave') continue;
         if (dist2(p.x, p.y, b.x, b.y) > TUNE.catchDist ** 2) continue;
         if (b.scared) {

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tilt sensor test</title><link rel="stylesheet" href="../style.css">
+<style>html,body{overflow:auto}main{max-width:420px;margin:0 auto;padding:20px 16px}h1{font-size:28px}#pad{width:180px;height:180px;margin:20px auto}
+#pad::after{inset:64px}table{width:100%;border-collapse:collapse;-webkit-user-select:text;user-select:text}td{padding:7px 0;border-bottom:1px solid #ffffff22}td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+a{color:inherit}button{margin:16px 8px 16px 0}</style></head>
+<body><main><h1>Tilt sensor test</h1>
+<p>Lay the phone flat. The dot should sit in the middle, then move towards whichever edge you lower, as the marble would.</p>
+<div id="pad"><i id="bubble"></i></div>
+<button id="go">Allow and start</button><button id="flat">Set flat</button>
+<table><tr><td>Result</td><td id="r">Waiting</td></tr><tr><td>Secure address (https)</td><td id="s"></td></tr>
+<tr><td>Orientation events</td><td id="on">0</td></tr><tr><td>beta, gamma</td><td id="o">none</td></tr>
+<tr><td>Motion events</td><td id="mn">0</td></tr><tr><td>x, y, z</td><td id="m">none</td></tr>
+<tr><td>Screen refresh</td><td id="hz"></td></tr></table><p style="margin-top:16px"><a href="../">Back to the game</a></p></main>
+<script src="../js/mazes.js"></script><script src="../js/core.js"></script>
+<script>
+const $=i=>document.getElementById(i);let on=0,mn=0,grav=null,flat={x:0,y:0},wired=false;const f=v=>v==null?'null':v.toFixed(1);
+$('s').textContent=isSecureContext?'yes':'no';
+function wire(){if(wired)return;wired=true;
+addEventListener('deviceorientation',e=>{$('on').textContent=++on;$('o').textContent=f(e.beta)+', '+f(e.gamma);if(e.beta==null)return;
+grav=Core.gravityFromOrientation(e.beta,e.gamma,screen.orientation?screen.orientation.angle:0);const t=Core.tiltFrom(grav,flat,16);
+$('r').textContent='Tilt works';$('bubble').style.transform=`translate(${t.x*62}px,${t.y*62}px)`;});
+addEventListener('devicemotion',e=>{const a=e.accelerationIncludingGravity;$('mn').textContent=++mn;$('m').textContent=a?[a.x,a.y,a.z].map(f).join(', '):'null';});
+setTimeout(()=>{if(!grav)$('r').textContent='No usable readings';},2500);}
+$('go').onclick=async()=>{const D=window.DeviceOrientationEvent;if(D&&D.requestPermission){try{if(await D.requestPermission()!=='granted'){$('r').textContent='Refused';return;}}catch(e){$('r').textContent=e.message;return;}}wire();};
+$('flat').onclick=()=>{if(grav)flat=grav;};if(!(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission))wire();
+let n=0,t0=0;requestAnimationFrame(function q(t){if(!t0)t0=t;if(++n===60){$('hz').textContent=Math.round(59000/(t-t0))+' Hz';return;}requestAnimationFrame(q);});
+</script></body></html>

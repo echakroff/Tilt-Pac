@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Beetle Run</title>
+<meta name="description" content="A tilt-controlled marble maze chase for your phone.">
+<meta name="theme-color" content="#1d2b2a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <div><span class="k">Score</span><b id="score">0</b></div>
+    <div class="mid"><span class="k">Level</span><b id="level">1</b></div>
+    <div class="end"><span class="k">Best</span><b id="best">0</b></div>
+  </header>
+
+  <main id="stage">
+    <canvas id="board" aria-label="Marble maze"></canvas>
+    <p id="banner" role="status" hidden></p>
+  </main>
+
+  <footer>
+    <div id="lives" aria-label="Marbles left"></div>
+    <div id="pad" aria-label="Spirit level. Drag to steer when there is no tilt sensor."><i id="bubble"></i></div>
+    <div class="buttons">
+      <button id="flat" type="button">Set flat</button>
+      <button id="pause" type="button">Pause</button>
+    </div>
+  </footer>
+</div>
+
+<section id="menu" aria-labelledby="title">
+  <div class="sheet">
+    <h1 id="title">Beetle Run</h1>
+    <p id="lead">Hold your phone flat, screen up. Tilt to roll the marble. Clear every bead and dodge the clockwork beetles.</p>
+    <p id="result" hidden></p>
+    <button id="start" class="big" type="button">Play</button>
+    <p id="sensor" role="status"></p>
+
+    <fieldset>
+      <legend>Beetle speed</legend>
+      <div class="seg">
+        <label><input type="radio" name="diff" value="easy"><span>Easy</span></label>
+        <label><input type="radio" name="diff" value="normal"><span>Normal</span></label>
+        <label><input type="radio" name="diff" value="arcade"><span>Arcade</span></label>
+      </div>
+    </fieldset>
+    <label class="row" for="gravity"><span>Gravity</span><output id="gravityOut">100%</output></label>
+    <input id="gravity" type="range" min="40" max="200" step="10" value="100">
+    <label class="row" for="lean"><span>Tilt for full speed</span><output id="leanOut">16°</output></label>
+    <input id="lean" type="range" min="8" max="30" step="1" value="16">
+    <label class="row check"><span>Sound</span><input id="sound" type="checkbox" checked></label>
+    <p class="fine"><a href="tools/gyro-test.html">Tilt sensor test</a></p>
+  </div>
+</section>
+
+<script src="js/mazes.js"></script>
+<script src="js/core.js"></script>
+<script src="js/render.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

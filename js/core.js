@@ -39,13 +39,8 @@
       maze: mazeFor(level),
     };
   }
-  function mazeFor(level) {
-    if (level <= 2) return 0;
-    if (level <= 5) return 1;
-    if (level <= 9) return 2;
-    if (level <= 13) return 3;
-    return 4 + Math.floor((level - 14) / 4) % (MAZES.length - 4);   // the other mazes, four levels each
-  }
+  // A different maze every level, then round again.
+  const mazeFor = level => (level - 1) % MAZES.length;
 
   const DIRS = [{ x: 0, y: -1 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 0 }];
   const CORNERS = [{ x: 25, y: 0 }, { x: 2, y: 0 }, { x: 27, y: 30 }, { x: 0, y: 30 }];
@@ -77,8 +72,10 @@
       for (const r of this.dots) for (const ch of r) if (ch === '.' || ch === 'o') this.left++;
       this.total = this.left;
       this.eaten = 0;
-      this.tunnels = [];
+      // Rows open at the sides and columns open at the top and bottom.
+      this.tunnels = []; this.shafts = [];
       this.map.forEach((r, y) => { if (r[0] !== '#') this.tunnels.push(y); });
+      for (let x = 0; x < W; x++) if (this.map[0][x] !== '#') this.shafts.push(x);
       this.afterDeath = false;
       this.spawn();
       this.phase = 'ready'; this.timer = 2.2;
@@ -101,14 +98,21 @@
     }
 
     cell(x, y) {
-      if (y < 0 || y >= H) return '#';
+      if (y < 0 || y >= H) return x >= 0 && x < W && this.map[0][x] !== '#' ? ' ' : '#';
       if (x < 0 || x >= W) return this.map[y][0] !== '#' ? ' ' : '#';
       return this.map[y][x];
     }
     solid(x, y) { const c = this.cell(x, y); return c === '#' || c === '-' || c === '_'; }
     inTunnel(x, y) {
       const r = Math.floor(y);
+      if (y < 1 || y > H - 1) return true;
       return this.tunnels.includes(r) && (x < 5 || x > W - 5);
+    }
+
+    // Off one edge, back on the opposite one.
+    wrap(m) {
+      if (m.x < -1) m.x += W + 2; else if (m.x > W + 1) m.x -= W + 2;
+      if (m.y < -1) m.y += H + 2; else if (m.y > H + 1) m.y -= H + 2;
     }
 
     // Advance by real elapsed time.
@@ -163,7 +167,7 @@
       if (sp > cap) { b.vx *= cap / sp; b.vy *= cap / sp; }
       b.x += b.vx * dt; b.y += b.vy * dt;
       this.collide();
-      if (b.x < -1) b.x += W + 2; else if (b.x > W + 1) b.x -= W + 2;
+      this.wrap(b);
       if (Math.hypot(b.vx, b.vy) > 0.6) {
         b.dir = Math.abs(b.vx) > Math.abs(b.vy) ? DIRS[b.vx > 0 ? 3 : 1] : DIRS[b.vy > 0 ? 2 : 0];
       }
@@ -312,7 +316,7 @@
         const q = [goal];
         for (let i = 0; i < q.length; i++) for (const d of DIRS) {
           const x = q[i].x + d.x, y = q[i].y + d.y, k = x + ',' + y;
-          if (x < -1 || x > W || dist.has(k) || this.solid(x, y)) continue;
+          if (x < -1 || x > W || y < -1 || y > H || dist.has(k) || this.solid(x, y)) continue;
           dist.set(k, dist.get(q[i].x + ',' + q[i].y) + 1); q.push({ x, y });
         }
       }
@@ -335,7 +339,7 @@
         m.x += m.dir.x * go; m.y += m.dir.y * go; amount -= go;
         if (go === to) {
           if (m.dir.x) m.x = Math.floor(m.x) + .5; else m.y = Math.floor(m.y) + .5;
-          if (m.x < -1) m.x += W + 2; else if (m.x > W + 1) m.x -= W + 2;
+          this.wrap(m);
           if (pick() === false) return;
         }
       }
@@ -398,11 +402,18 @@
     // ---- Fruit ------------------------------------------------------------------
     addFruit() {
       const kind = this.level <= 7 ? this.level - 1 : Math.floor(this.random() * 7);
-      const y = this.tunnels[Math.floor(this.random() * this.tunnels.length)] + .5;
-      const left = this.random() < .5;
-      this.fruit = { kind, name: FRUITS[kind][0], points: FRUITS[kind][1], x: left ? -.5 : W + .5, y,
-        dir: DIRS[left ? 3 : 1], stage: 0, stops: 0, exit: null, t: 0 };
+      const p = this.portal();
+      this.fruit = { kind, name: FRUITS[kind][0], points: FRUITS[kind][1], x: p.x + .5, y: p.y + .5,
+        dir: p.dir, stage: 0, stops: 0, exit: null, t: 0 };
       this.emit('fruit');
+    }
+
+    // A random opening: the tile just outside the board, and the way in.
+    portal() {
+      const all = [];
+      for (const y of this.tunnels) all.push({ x: -1, y, dir: DIRS[3] }, { x: W, y, dir: DIRS[1] });
+      for (const x of this.shafts) all.push({ x, y: -1, dir: DIRS[2] }, { x, y: H, dir: DIRS[0] });
+      return all[Math.floor(this.random() * all.length)];
     }
 
     // In by a tunnel, round the den, out by a tunnel.
@@ -416,12 +427,11 @@
           if (f.start === undefined) f.start = f.dir.x > 0 ? 0 : 1;
           else if (Math.floor(f.x) === goal.x && Math.floor(f.y) === goal.y) f.stage++;
           if (f.stage === 5) {
-            const ty = this.tunnels[Math.floor(this.random() * this.tunnels.length)];
-            f.exit = { x: this.random() < .5 ? -1 : W, y: ty };
+            f.exit = this.portal();
           }
         }
         const goal = f.stage < 5 ? loop[(f.stage + f.start) % 4] : f.exit;
-        if (f.exit && (f.x < 0 || f.x > W)) { this.fruit = null; return false; }
+        if (f.exit && (f.x < 0 || f.x > W || f.y < 0 || f.y > H)) { this.fruit = null; return false; }
         f.dir = this.route(f, goal);
       });
       if (!this.fruit) return;

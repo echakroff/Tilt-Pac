@@ -7,7 +7,7 @@ const { Game, MAZES, W, H } = C;
 function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s);
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 let failed = 0;
-const ONE_EACH = [1, 3, 6, 10, 14, 18, 22, 26];      // one level for each maze
+const ONE_EACH = MAZES.map((_, i) => i + 1);          // level n uses maze n
 const test = (name, fn) => { try { const r = fn(); console.log('ok   ' + name + (r ? '  - ' + r : '')); }
   catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + (e.stack || e).split('\n').slice(0, 3).join('\n     ')); } };
 const play = (o) => { const g = new Game(Object.assign({ random: rng(1) }, o)); g.phase = 'play'; return g; };
@@ -21,7 +21,7 @@ function bot(g, fearless) {
     while (q.length) { const [x, y, d] = q.shift(); const k = x + ',' + y;
       danger.set(k, Math.min(d, danger.has(k) ? danger.get(k) : 99)); if (d > 9) continue;
       for (const v of C.DIRS) { const nx = x + v.x, ny = y + v.y, nk = nx + ',' + ny;
-        if (nx < 0 || nx >= W || g.solid(nx, ny) || s.has(nk)) continue; s.add(nk); q.push([nx, ny, d + 1]); } } }
+        if (nx < 0 || nx >= W || ny < 0 || ny >= H || g.solid(nx, ny) || s.has(nk)) continue; s.add(nk); q.push([nx, ny, d + 1]); } } }
   const start = bx + ',' + by, seen = new Map([[start, null]]), q = [[bx, by, 0]];
   let goal = null, far = null, farScore = -1;
   while (q.length) {
@@ -30,14 +30,14 @@ function bot(g, fearless) {
     const c = g.dots[y] && g.dots[y][x];
     if ((c === '.' || c === 'o') && d) { goal = k; break; }
     if (dg - d > farScore && d) { farScore = dg - d; far = k; }
-    for (const v of C.DIRS) { let nx = x + v.x; const ny = y + v.y; if (nx < -1) nx = W; if (nx > W) nx = -1;
+    for (const v of C.DIRS) { let nx = x + v.x, ny = y + v.y; if (nx < -1) nx = W; if (nx > W) nx = -1; if (ny < -1) ny = H; if (ny > H) ny = -1;
       const nk = nx + ',' + ny; if (g.solid(nx, ny) || seen.has(nk)) continue; seen.set(nk, k); q.push([nx, ny, d + 1]); }
   }
   goal = goal || far;
   if (!goal) return;
   let k = goal; while (seen.get(k) !== start && seen.get(k)) k = seen.get(k);
   const [nx, ny] = k.split(',').map(Number);
-  let dx = nx - bx, dy = ny - by; if (Math.abs(dx) > 5) dx = -Math.sign(dx);
+  let dx = nx - bx, dy = ny - by; if (Math.abs(dx) > 5) dx = -Math.sign(dx); if (Math.abs(dy) > 5) dy = -Math.sign(dy);
   g.tilt = { x: dx, y: dy };
 }
 function run(g, seconds, fearless, check) {
@@ -60,12 +60,13 @@ const invariants = g => {
 test('mazes: size, symmetry, 4 pellets, all reachable, no dead ends', () => {
   return MAZES.map((m, i) => {
     assert.equal(m.length, H); const g = play({}); g.map = m; let n = 0;
+    assert.equal(m[0], m[30], 'top and bottom openings line up');
     m.forEach(r => { assert.equal(r.length, W); assert.equal(r, [...r].reverse().join('')); });
     assert.equal((m.join('').match(/o/g) || []).length, 4);
     const seen = new Set(['13,23']), q = [[13, 23]];
     while (q.length) { const [x, y] = q.pop(); let exits = 0;
       for (const v of C.DIRS) { const a = x + v.x, b = y + v.y; if (g.solid(a, b)) continue; exits++;
-        if (a >= 0 && a < W && !seen.has(a + ',' + b)) { seen.add(a + ',' + b); q.push([a, b]); } }
+        if (a >= 0 && a < W && b >= 0 && b < H && !seen.has(a + ',' + b)) { seen.add(a + ',' + b); q.push([a, b]); } }
       assert(exits >= 2, `maze ${i + 1} dead end ${x},${y}`); }
     m.forEach((r, y) => [...r].forEach((c, x) => { if ('.o'.includes(c)) { n++; assert(seen.has(x + ',' + y), 'unreachable'); } }));
     return n;
@@ -108,6 +109,13 @@ test('fast ball never leaves the lanes and still clears mazes', () => [2, 3].map
   assert.equal(g.level, l + 1, `${gravity} level ${l} left ${g.left}`); return t.toFixed(0) + 's'; }).join(' ')).join(' | '));
 test('side tunnels wrap both ways', () => { for (const s of [-1, 1]) { const g = play(); const y = g.tunnels[0]; g.ball.x = s < 0 ? 2 : 26; g.ball.y = y + .5; g.tilt = { x: s, y: 0 };
   let w = false, px = g.ball.x; for (let i = 0; i < 240; i++) { g.moveBall(C.STEP); if (Math.abs(g.ball.x - px) > 20) w = true; px = g.ball.x; } assert(w); } });
+test('top-to-bottom shafts wrap both ways, for ball and chasers', () => { let n = 0;
+  for (const l of ONE_EACH) for (const x of play({ level: l }).shafts) for (const s of [-1, 1]) { n++;
+    const g = play({ level: l }); g.ball.x = x + .5; g.ball.y = s < 0 ? 1.5 : 29.5; g.tilt = { x: 0, y: s }; let w = false, p = g.ball.y;
+    for (let i = 0; i < 180; i++) { g.moveBall(C.STEP); invariants(g); if (Math.abs(g.ball.y - p) > 20) w = true; p = g.ball.y; } assert(w, `ball level ${l} column ${x}`);
+    const c = g.chasers[0]; c.x = x + .5; c.y = s < 0 ? 1.5 : 29.5; c.dir = { x: 0, y: s }; w = false; p = c.y;
+    for (let i = 0; i < 120; i++) { g.moveChaser(c, C.STEP); if (Math.abs(c.y - p) > 20) w = true; p = c.y; } assert(w, `chaser level ${l} column ${x}`); }
+  assert(n > 20); return n + ' passes'; });
 test('ball cannot enter the den', () => { const g = play(); g.ball.x = 14; g.ball.y = 11.5; g.tilt = { x: 0, y: 1 }; for (let i = 0; i < 300; i++) g.moveBall(C.STEP); assert(g.ball.y < 12); });
 test('scoring: dot 10, pellet 50, chasers 200/400/800/1600', () => {
   const g = play(); const put = c => { g.dots[23][14] = c; g.ball.x = 14.5; g.ball.y = 23.5; const s = g.score; g.eat(); return g.score - s; };
@@ -122,10 +130,10 @@ test('fruit at 64 and 176 dots, right kind and points per level', () => {
     assert.deepEqual(at, [64, 176]); });
 });
 test('fruit enters by a tunnel, tours the den, leaves', () => { const ts = [];
-  for (let l of ONE_EACH) for (let s = 0; s < 8; s++) { const g = play({ level: l, random: rng(s) }); g.ball.x = 1.5; g.ball.y = 29.5; g.addFruit(); let t = 0; while (g.fruit && t < 60) { invariants(g); g.moveFruit(C.STEP); t += C.STEP; } assert(t > 6 && t < 39.9, 'lasted ' + t + ' level ' + l); ts.push(t); }
+  for (let l of ONE_EACH) for (let s = 0; s < 8; s++) { const g = play({ level: l, random: rng(s) }); g.ball.y = g.map.findIndex(r => r.includes('o')) + .5; g.ball.x = g.map[Math.floor(g.ball.y)].indexOf('o') + .5; g.addFruit(); let t = 0; while (g.fruit && t < 60) { invariants(g); g.moveFruit(C.STEP); t += C.STEP; } assert(t > 6 && t < 39.9, 'lasted ' + t + ' level ' + l); ts.push(t); }
   return `${Math.min(...ts).toFixed(0)}-${Math.max(...ts).toFixed(0)} s on the board`; });
 test('level table: maze order and fright times', () => {
-  assert.deepEqual([1, 2, 3, 5, 6, 9, 10, 13, 14, 17, 18, 22, 26, 30].map(C.mazeFor), [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 7, 4]);
+  assert.deepEqual([1, 2, 12, 13, 24, 25].map(C.mazeFor), [0, 1, 11, 0, 11, 0]);
   assert.equal(C.levelInfo(1).fright, 6); assert.equal(C.levelInfo(17).fright, 0); });
 test('all chasers leave the den', () => { for (const l of ONE_EACH) { const g = play({ level: l }); g.contact = () => {}; for (let i = 0; i < 120 * 25; i++) g.step(C.STEP); assert(g.chasers.every(b => b.state === 'roam'), 'level ' + l); } });
 test('eaten chasers get home and come back', () => { for (let l of ONE_EACH) { const g = play({ level: l }); g.contact = () => {}; for (let i = 0; i < 120 * 20; i++) g.step(C.STEP);

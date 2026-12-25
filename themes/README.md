@@ -25,7 +25,7 @@ A theme is a folder here with a `theme.json` and, if you want pixel art, one `sp
 
 ## theme.json
 
-- `colors`: any you leave out come from the plain theme.
+- `colors`: any you leave out come from the plain theme. `levels` is a list of `[wall, wall edge]` pairs, one per level, repeating. To use one wall color throughout, remove `levels` and set `wall` and `wallLine`.
 - `sheet`, `cell`: the image and its cell size. Use 32 for finer art (sheet 224 x 320).
 - `sprites`: for each name, `row`, `frames`, and optionally
   - `size`: drawn size in maze tiles (default 1.5; lanes are about 1.7 wide)

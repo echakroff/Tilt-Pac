@@ -27,7 +27,7 @@ Tilt-Pac: a tilt-steered yellow ball in a dot maze, chased by four plain colored
 
 ## Arcade rules implemented
 
-Dot 10, pellet 50, chasers 200/400/800/1600; extra life at 10,000; fruit at 64 and 176 dots, touring the maze from the tunnels, 100 to 5000 points, random after level 7; mazes 1-4 for levels 1-2, 3-5, 6-9, 10-13 as in the arcade, then mazes 5-8 for four levels each; four pursuit styles; random wandering by the first two chasers in the opening scatter, then constant chase; fright times, speeds, tunnel slowdown and den release by level.
+Dot 10, pellet 50, chasers 200/400/800/1600; extra life at 10,000; fruit at 64 and 176 dots, touring the maze from any opening, 100 to 5000 points, random after level 7; twelve mazes and wall colors, a new one every level (the arcade kept each for 2-4 levels); four pursuit styles; random wandering by the first two chasers in the opening scatter, then constant chase; fright times, speeds, tunnel slowdown and den release by level.
 
 The speed, fright and release tables are the commonly published Pac-Man ones, written from memory and not checked against the machine. Sources disagree on whether scatter returns after the opening; here it does not.
 

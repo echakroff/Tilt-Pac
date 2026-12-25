@@ -2,8 +2,6 @@
   "name": "Template",
   "colors": {
     "floor": "#000014",
-    "wall": "#1a3a6b",
-    "wallLine": "#2a5aaf",
     "gate": "#ffb8ff",
     "dot": "#f5deb3",
     "pellet": "#fff0a0",
@@ -15,7 +13,21 @@
       "#ff9a2e"
     ],
     "scared": "#8f9bb3",
-    "scaredEnding": "#ffffff"
+    "scaredEnding": "#ffffff",
+    "levels": [
+      ["#1a3a6b", "#2a5aaf"],
+      ["#6b1a2e", "#c23a5a"],
+      ["#17543a", "#2fa866"],
+      ["#46206b", "#8d4bd0"],
+      ["#6b3a12", "#cc7a2c"],
+      ["#125a62", "#22a7b5"],
+      ["#6b1a5c", "#c43aa8"],
+      ["#4b5614", "#9aac2e"],
+      ["#3a4150", "#8290ad"],
+      ["#24208a", "#6470ff"],
+      ["#6b5312", "#d0a72e"],
+      ["#10101c", "#e8e8ff"]
+    ]
   },
   "sheet": "sprites.png",
   "cell": 16,

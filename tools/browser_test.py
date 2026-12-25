@@ -57,8 +57,12 @@ with sync_playwright() as pw:
     print(f'     {fps:.0f} fps here (software rendering, no GPU)')
     p.tap('#pause'); a = p.evaluate(f'{G}.ball.x+{G}.modeTime'); p.wait_for_timeout(400)
     check('pause stops the game', a == p.evaluate(f'{G}.ball.x+{G}.modeTime')); p.tap('#start'); p.wait_for_function(f"{G}.phase==='play'")
-    for i, l in enumerate([3, 6, 14, 18, 22, 26, 10]):
+    for i, l in enumerate([2, 3, 12, 10]):
         p.evaluate(f'{G}.loadLevel({l})'); p.wait_for_timeout(250); shot(p, f'5-level{l}')
+    # Roll off the top of level 3 and come back at the bottom.
+    p.evaluate(f"()=>{{{G}.loadLevel(3);const g={G};g.phase='play';g.ball.x=g.shafts[0]+.5;g.ball.y=1.5}}"); lean(-8, 3)
+    p.wait_for_function(f'{G}.ball.y>20', timeout=4000); check('top-to-bottom wrap', True); shot(p, '5-wrap'); lean(12, 3)
+    p.evaluate(f'{G}.loadLevel(10)')
     p.evaluate(f"()=>{{const g={G};g.phase='play';for(const r of g.dots)r.fill(' ');g.left=1;g.dots[23][14]='.';g.ball.x=14.5;g.ball.y=23.5}}")
     p.wait_for_function(f"{G}.level===11", timeout=8000); check('clearing a level loads the next', True)
     p.evaluate(f"()=>{{const g={G};delete g.contact;g.lives=1;g.phase='play';g.score=12340;const b=g.chasers[0];b.x=g.ball.x;b.y=g.ball.y}}")

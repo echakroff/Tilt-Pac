@@ -4,7 +4,10 @@
   'use strict';
   const { W, H } = root.Core, TAU = Math.PI * 2;
   const COLORS = { floor: '#000014', wall: '#1a3a6b', wallLine: '#2a5aaf', gate: '#ffb8ff', dot: '#f5deb3', pellet: '#fff0a0',
-    player: '#ffe000', chasers: ['#ff3b3b', '#3ddc5a', '#b06bff', '#ff9a2e'], scared: '#8f9bb3', scaredEnding: '#ffffff' };
+    player: '#ffe000', chasers: ['#ff3b3b', '#3ddc5a', '#b06bff', '#ff9a2e'], scared: '#8f9bb3', scaredEnding: '#ffffff',
+    // Wall fill and edge for each level, then round again.
+    levels: [['#1a3a6b', '#2a5aaf'], ['#6b1a2e', '#c23a5a'], ['#17543a', '#2fa866'], ['#46206b', '#8d4bd0'], ['#6b3a12', '#cc7a2c'], ['#125a62', '#22a7b5'],
+      ['#6b1a5c', '#c43aa8'], ['#4b5614', '#9aac2e'], ['#3a4150', '#8290ad'], ['#24208a', '#6470ff'], ['#6b5312', '#d0a72e'], ['#10101c', '#e8e8ff']] };
   const FRUIT = ['🍒', '🍓', '🍊', '🥨', '🍎', '🍐', '🍌'];
 
   // Returns { name, colors, sprites, image }. A missing or broken theme falls back to plain shapes.
@@ -13,7 +16,7 @@
     if (!/^[\w-]+$/.test(name)) return plain;
     try {
       const res = await fetch(`themes/${name}/theme.json`); if (!res.ok) throw new Error('theme.json: ' + res.status);
-      const t = await res.json(), out = { name, colors: Object.assign({}, COLORS, t.colors), sprites: {}, image: null, cell: t.cell || 16 };
+      const t = await res.json(), out = { name, colors: Object.assign({}, COLORS, t.colors && t.colors.wall && !t.colors.levels ? { levels: null } : {}, t.colors), sprites: {}, image: null, cell: t.cell || 16 };
       if (t.sheet) { const im = new Image(); im.src = `themes/${name}/${t.sheet}`; await im.decode(); out.image = im; out.sprites = t.sprites || {}; }
       return out;
     } catch (e) { console.warn(`Theme "${name}" could not be loaded, using plain shapes.`, e); return plain; }
@@ -33,7 +36,8 @@
       this.c.width = s * W; this.c.height = s * H; this.c.style.width = s * W / dpr + 'px'; this.c.style.height = s * H / dpr + 'px';
     }
     build(game) {
-      this.map = game.map; const s = this.s, C = this.theme.colors;
+      this.map = game.map; this.level = game.level; const s = this.s, C = Object.assign({}, this.theme.colors);
+      if (C.levels && C.levels.length) [C.wall, C.wallLine] = C.levels[(game.level - 1) % C.levels.length];
       const walls = document.createElement('canvas'); walls.width = this.c.width; walls.height = this.c.height;
       const g = walls.getContext('2d');
       g.fillStyle = C.wall; g.fillRect(0, 0, walls.width, walls.height);
@@ -43,7 +47,7 @@
       g.stroke(); g.globalAlpha = 1;
       const cut = (width, grow) => {
         g.lineWidth = width * s; g.lineCap = 'square'; g.lineJoin = 'miter'; g.beginPath();
-        for (let y = 0; y < H; y++) for (let x = -1; x <= W; x++) {
+        for (let y = -1; y <= H; y++) for (let x = -1; x <= W; x++) {
           if (game.solid(x, y)) continue; const a = (x + .5) * s, b = (y + .5) * s;
           if (!game.solid(x + 1, y)) { g.moveTo(a, b); g.lineTo(a + s, b); }
           if (!game.solid(x, y + 1)) { g.moveTo(a, b); g.lineTo(a, b + s); }
@@ -72,7 +76,7 @@
       g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.arc((x - r * .32) * s, (y - r * .36) * s, r * .2 * s, 0, TAU); g.fill();
     }
     draw(game, view) {
-      if (this.map !== game.map) this.build(game);
+      if (this.map !== game.map || this.level !== game.level) this.build(game);
       const g = this.g, s = this.s, t = view.time, C = this.theme.colors, b = game.ball;
       g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.back, 0, 0);
       this.items(game, t);

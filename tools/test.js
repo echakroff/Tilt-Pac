@@ -91,12 +91,20 @@ test('more gravity rolls faster', () => {
   const d = [.5, 1, 2].map(gr => { const g = play({ gravity: gr }); g.tilt = { x: .5, y: 0 }; for (let i = 0; i < 24; i++) g.moveBall(C.STEP); return g.ball.x; });
   assert(d[0] < d[1] && d[1] < d[2]);
 });
-test('ball takes a side lane at full speed (assist)', () => {
-  const g = play(); g.contact = () => {}; g.map = Array.from({ length: H }, (_, y) => [...Array(W)].map((_, x) => y === 23 || x === 20 ? ' ' : '#').join(''));
-  g.dots = g.map.map(r => r.split('')); g.tilt = { x: 1, y: 0 };
-  while (g.ball.x < 19.6) g.moveBall(C.STEP); g.tilt = { x: .2, y: -1 };
-  for (let i = 0; i < 60; i++) g.moveBall(C.STEP); assert(g.ball.y < 22, 'missed the turn: ' + g.ball.x + ',' + g.ball.y);
+test('top speed follows the slider: 200% is twice 100%', () => {
+  const top = [1, 2, 3].map(gravity => { const g = play({ gravity }); g.map = Array.from({ length: H }, (_, y) => (y === 23 ? ' ' : '#').repeat(W)); g.tilt = { x: 1, y: 0 };
+    for (let i = 0; i < 240; i++) g.moveBall(C.STEP); return g.ball.vx; });
+  assert(Math.abs(top[1] / top[0] - 2) < .05, top.join()); return top.map(v => v.toFixed(1)).join(' / ') + ' tiles per second at 100/200/300%';
 });
+test('ball takes a side lane at full speed (assist)', () => { let n = 0;
+  for (const gravity of [1, 1.5, 2, 2.5, 3]) for (let at = 19.0; at < 20.31; at += .1) { const g = play({ gravity });
+    g.map = Array.from({ length: H }, (_, y) => [...Array(W)].map((_, x) => y === 23 || x === 20 ? ' ' : '#').join('')); g.tilt = { x: 1, y: 0 }; g.ball.x = 3;
+    while (g.ball.x < at) g.moveBall(C.STEP); g.tilt = { x: .2, y: -1 }; for (let i = 0; i < 90; i++) g.moveBall(C.STEP);
+    n++; assert(g.ball.y < 22, `missed at ${gravity * 100}% turning at ${at.toFixed(1)}: ${g.ball.x.toFixed(2)},${g.ball.y.toFixed(2)}`); }
+  return n + ' turns';
+});
+test('fast ball never leaves the lanes and still clears mazes', () => [2, 3].map(gravity => [1, 3, 6, 10].map(l => { const g = play({ level: l, gravity }); const t = run(g, 400, true, invariants);
+  assert.equal(g.level, l + 1, `${gravity} level ${l} left ${g.left}`); return t.toFixed(0) + 's'; }).join(' ')).join(' | '));
 test('side tunnels wrap both ways', () => { for (const s of [-1, 1]) { const g = play(); const y = g.tunnels[0]; g.ball.x = s < 0 ? 2 : 26; g.ball.y = y + .5; g.tilt = { x: s, y: 0 };
   let w = false, px = g.ball.x; for (let i = 0; i < 240; i++) { g.moveBall(C.STEP); if (Math.abs(g.ball.x - px) > 20) w = true; px = g.ball.x; } assert(w); } });
 test('ball cannot enter the den', () => { const g = play(); g.ball.x = 14; g.ball.y = 11.5; g.tilt = { x: 0, y: 1 }; for (let i = 0; i < 300; i++) g.moveBall(C.STEP); assert(g.ball.y < 12); });

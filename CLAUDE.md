@@ -31,10 +31,9 @@ Dot 10, pellet 50, chasers 200/400/800/1600; extra life at 10,000; fruit at 64 a
 
 The speed, fright and release tables are the commonly published Pac-Man ones, written from memory and not checked against the machine. Sources disagree on whether scatter returns after the opening; here it does not.
 
-## Not verified yet
+## Verified on the phone
 
-- Never run on a physical phone. Tilt was tested with simulated sensor events. Marble feel (`TUNE`, 16 degree default) needs tuning by hand.
-- Full screen, portrait lock, vibration, wake lock and sound were not checked on a device. iPhone untested.
+The owner tested on a Pixel 6 on 2026-12-25 and reported that everything works, but the ball was too slow. The slider used to raise acceleration only; it now raises top speed too (200% = twice arcade speed, up to 300%), with `assist()` scaled to match. That new speed has not been tried on the phone yet. iPhone is untested.
 
 ## Ideas
 

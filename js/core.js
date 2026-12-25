@@ -158,7 +158,8 @@
       b.vx += (tx * a - b.vx * TUNE.drag) * dt;
       b.vy += (ty * a - b.vy * TUNE.drag) * dt;
       this.assist(dt);
-      const cap = FULL * this.info.ball, sp = Math.hypot(b.vx, b.vy);
+      // Top speed rises with the slider: 200% is twice the arcade speed for the level.
+      const cap = FULL * this.info.ball * Math.max(1, this.gravity), sp = Math.hypot(b.vx, b.vy);
       if (sp > cap) { b.vx *= cap / sp; b.vy *= cap / sp; }
       b.x += b.vx * dt; b.y += b.vy * dt;
       this.collide();
@@ -175,11 +176,12 @@
       if (!TUNE.assist) return;
       const b = this.ball, tx = this.tilt.x, ty = this.tilt.y;
       if (Math.hypot(tx, ty) < 0.12) return;
-      const cx = Math.floor(b.x), cy = Math.floor(b.y), k = Math.min(1, TUNE.assist * dt);
+      const cx = Math.floor(b.x), cy = Math.floor(b.y), fast = Math.max(1, this.gravity);
+      const k = Math.min(1, TUNE.assist * fast * fast * dt), pull = 12 * fast;
       if (Math.abs(ty) > Math.abs(tx) * 1.15) {
-        if (!this.solid(cx, cy + Math.sign(ty))) b.vx += ((cx + .5 - b.x) * 12 - b.vx) * k;
+        if (!this.solid(cx, cy + Math.sign(ty))) b.vx += ((cx + .5 - b.x) * pull - b.vx) * k;
       } else if (Math.abs(tx) > Math.abs(ty) * 1.15) {
-        if (!this.solid(cx + Math.sign(tx), cy)) b.vy += ((cy + .5 - b.y) * 12 - b.vy) * k;
+        if (!this.solid(cx + Math.sign(tx), cy)) b.vy += ((cy + .5 - b.y) * pull - b.vy) * k;
       }
     }
 
